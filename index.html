@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Exercício">
+<title>Exercício</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0; padding: 16px; background: #f4f4f7; color: #222; }
+  h1 { font-size: 1.3rem; text-align: center; margin: 8px 0 16px; }
+  .nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .nav button { font-size: 1.4rem; background: none; border: none; padding: 8px 16px; }
+  .nav span { font-weight: 600; text-transform: capitalize; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .dow { text-align: center; font-size: .75rem; color: #888; }
+  .day { aspect-ratio: 1; background: #fff; border-radius: 10px; display: flex; align-items: center; justify-content: center; position: relative; font-size: .95rem; }
+  .day.today { outline: 2px solid #3478f6; }
+  .day.done { background: #34c759; color: #fff; font-weight: 600; }
+  .day.empty { background: none; }
+  .panel { background: #fff; border-radius: 14px; padding: 16px; margin-top: 16px; }
+  .panel h2 { margin: 0 0 8px; font-size: 1rem; }
+  textarea { width: 100%; height: 90px; font: inherit; border: 1px solid #ccc; border-radius: 8px; padding: 8px; }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  .row button { flex: 1; padding: 12px; font-size: 1rem; border: none; border-radius: 10px; background: #3478f6; color: #fff; }
+  .row button.sec { background: #e5e5ea; color: #222; }
+  .row button.mic { flex: 0 0 56px; background: #ff9500; }
+  .row button.mic.on { background: #ff3b30; }
+</style>
+</head>
+<body>
+<h1>Os meus exercícios</h1>
+<div class="nav">
+  <button id="prev">‹</button>
+  <span id="title"></span>
+  <button id="next">›</button>
+</div>
+<div class="grid" id="dows"></div>
+<div class="grid" id="days" style="margin-top:6px"></div>
+
+<div class="panel">
+  <h2 id="sel"></h2>
+  <textarea id="note" placeholder="O que fizeste neste dia? Ex: corrida 30 min, 3x10 flexões"></textarea>
+  <div class="row">
+    <button id="mic" class="mic" title="Falar">🎤</button>
+    <button id="save">Guardar</button>
+    <button id="clear" class="sec">Apagar</button>
+  </div>
+</div>
+
+<script>
+const KEY = 'exercicios-v1';
+let data = JSON.parse(localStorage.getItem(KEY) || '{}');
+const now = new Date();
+let view = new Date(now.getFullYear(), now.getMonth(), 1);
+let selected = iso(now);
+
+function iso(d) {
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function persist() { localStorage.setItem(KEY, JSON.stringify(data)); }
+
+function render() {
+  document.getElementById('title').textContent = view.toLocaleDateString('pt-PT', { month: 'long', year: 'numeric' });
+  const dows = document.getElementById('dows');
+  dows.innerHTML = ['S','T','Q','Q','S','S','D'].map(d => '<div class="dow">' + d + '</div>').join('');
+  const days = document.getElementById('days');
+  days.innerHTML = '';
+  const first = new Date(view.getFullYear(), view.getMonth(), 1);
+  const offset = (first.getDay() + 6) % 7;
+  const total = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+  for (let i = 0; i < offset; i++) days.innerHTML += '<div class="day empty"></div>';
+  for (let n = 1; n <= total; n++) {
+    const key = iso(new Date(view.getFullYear(), view.getMonth(), n));
+    const el = document.createElement('div');
+    el.className = 'day' + (data[key] ? ' done' : '') + (key === iso(now) ? ' today' : '') + (key === selected ? ' sel' : '');
+    el.textContent = n;
+    el.onclick = () => { selected = key; render(); };
+    days.appendChild(el);
+  }
+  const d = new Date(selected + 'T12:00:00');
+  document.getElementById('sel').textContent = d.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' });
+  document.getElementById('note').value = data[selected] || '';
+}
+
+document.getElementById('prev').onclick = () => { view.setMonth(view.getMonth() - 1); render(); };
+document.getElementById('next').onclick = () => { view.setMonth(view.getMonth() + 1); render(); };
+document.getElementById('save').onclick = () => {
+  const v = document.getElementById('note').value.trim();
+  if (v) data[selected] = v; else delete data[selected];
+  persist(); render();
+};
+document.getElementById('clear').onclick = () => { delete data[selected]; persist(); render(); };
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const micBtn = document.getElementById('mic');
+if (!SR) {
+  micBtn.style.display = 'none';
+} else {
+  const rec = new SR();
+  rec.lang = 'pt-PT';
+  rec.interimResults = false;
+  rec.continuous = false;
+  let listening = false;
+  rec.onresult = (e) => {
+    const text = e.results[0][0].transcript;
+    const box = document.getElementById('note');
+    box.value = (box.value ? box.value + ' ' : '') + text;
+  };
+  rec.onend = () => { listening = false; micBtn.classList.remove('on'); };
+  rec.onerror = () => { listening = false; micBtn.classList.remove('on'); };
+  micBtn.onclick = () => {
+    if (listening) { rec.stop(); return; }
+    listening = true;
+    micBtn.classList.add('on');
+    rec.start();
+  };
+}
+
+render();
+</script>
+</body>
+</html>
