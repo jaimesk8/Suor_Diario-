@@ -27,6 +27,66 @@
   .row button.sec { background: #e5e5ea; color: #222; }
   .row button.mic { flex: 0 0 56px; background: #ff9500; }
   .row button.mic.on { background: #ff3b30; }
+  /* Responsive layout */
+  body {
+    max-width: 650px;
+    margin: 0 auto;
+    padding: 20px;
+    width: 100%;
+  }
+  
+  @media (max-width: 480px) {
+    body {
+      padding: 12px;
+    }
+  
+    .grid {
+      gap: 4px;
+    }
+  
+    .day {
+      font-size: 0.85rem;
+      border-radius: 8px;
+    }
+  }
+  
+  /* Selected day */
+  .day.sel {
+    background: #3478f6;
+    color: white;
+    font-weight: 700;
+    outline: 2px solid #1c55b8;
+    outline-offset: 2px;
+  }
+  
+  /* Completed day */
+  .day.done {
+    background: #34c759;
+    color: white;
+  }
+  
+  /* Selected day takes priority over completed day */
+  .day.done.sel {
+    background: #3478f6;
+    color: white;
+  }
+  
+  /* Today remains identifiable */
+  .day.today:not(.sel) {
+    outline: 2px solid #3478f6;
+  }
+  
+  /* Improve interaction on desktop */
+  .day:not(.empty) {
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.15s ease;
+  }
+  
+  @media (hover: hover) {
+    .day:not(.empty):hover {
+      transform: scale(1.06);
+    }
+  }
 </style>
 </head>
 <body>
@@ -84,8 +144,17 @@ function render() {
   document.getElementById('note').value = data[selected] || '';
 }
 
-document.getElementById('prev').onclick = () => { view.setMonth(view.getMonth() - 1); render(); };
-document.getElementById('next').onclick = () => { view.setMonth(view.getMonth() + 1); render(); };
+document.getElementById('prev').onclick = () => {
+  view = new Date(view.getFullYear(), view.getMonth() - 1, 1);
+  selected = iso(view);
+  render();
+};
+
+document.getElementById('next').onclick = () => {
+  view = new Date(view.getFullYear(), view.getMonth() + 1, 1);
+  selected = iso(view);
+  render();
+};
 document.getElementById('save').onclick = () => {
   const v = document.getElementById('note').value.trim();
   if (v) data[selected] = v; else delete data[selected];
